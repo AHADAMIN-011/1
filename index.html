@@ -248,6 +248,12 @@ body{position:relative}
 .doodling,.doodling body{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #tools{touch-action:none;bottom:calc(14px + env(safe-area-inset-bottom));-webkit-tap-highlight-color:transparent}
 #pad{-webkit-tap-highlight-color:transparent}
+/* removable tape */
+.tape{z-index:3;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+.tape::after{content:'';position:absolute;inset:-12px}
+.tape-fall{position:fixed;z-index:35;background:#d9c39acc;pointer-events:none}
+.naughty{position:absolute;translate:-50% -50%;width:max-content;text-align:center;rotate:-18deg;font:400 clamp(34px,4vw,58px)/1 'Bebas Neue',sans-serif;color:var(--red)}
+.hero{overflow:clip}
 </style>
 </head>
 <body>
@@ -886,6 +892,71 @@ if (!calm) {
   addEventListener('pointercancel', lift)
   document.documentElement.addEventListener('pointerleave', () => { if (active === null) pen.hidden = true })
   pad.addEventListener('contextmenu', e => e.preventDefault())
+}
+
+// Secret game: tap the tape off the photo. A refresh or Replay puts it back.
+{
+  const hero = document.querySelector('.hero')
+  const photo = hero.querySelector('.print')
+  const tapes = [...photo.querySelectorAll('.tape')]
+  const colourJob = jobs.find(j => j.el?.matches('.art img + img'))
+  let off = [], message = null
+  const time = t => calm ? 0 : t
+
+  function placeMessage() {
+    if (!message) return
+    message.style.left = `${photo.offsetLeft + photo.offsetWidth / 2}px`
+    message.style.top = `${photo.offsetTop + photo.offsetHeight / 2}px`
+  }
+  function fall(tape) {
+    const r = tape.getBoundingClientRect()
+    const ghost = document.createElement('i')
+    ghost.className = 'tape-fall'
+    ghost.style.cssText = `left:${r.left + r.width / 2 - tape.offsetWidth / 2}px;top:${r.top + r.height / 2 - tape.offsetHeight / 2}px;width:${tape.offsetWidth}px;height:${tape.offsetHeight}px`
+    document.body.append(ghost)
+    gsap.fromTo(ghost, { rotation: tape === tapes[0] ? -36 : 36 },
+      { y: innerHeight - r.top + 80, x: gsap.utils.random(-60, 60), rotation: '+=220', duration: time(1.2), ease: 'power2.in', onComplete: () => ghost.remove() })
+  }
+  function remove(tape) {
+    if (off.includes(tape) || (!calm && !colourJob.complete)) return
+    off.push(tape)
+    if (off.length === 1) {
+      fall(tape)
+      tape.style.visibility = 'hidden'
+      const holdsLeft = tape === tapes[1]
+      gsap.to(photo, { transformOrigin: holdsLeft ? '0% 0%' : '100% 0%', duration: 0 })
+      gsap.to(photo, { rotation: holdsLeft ? 22 : -22, duration: time(1.8), ease: 'elastic.out(1, .35)', overwrite: 'auto' })
+      return
+    }
+    // The text is put behind the photo first, so it is simply there as the photo falls away.
+    message = document.createElement('p')
+    message.className = 'naughty'
+    message.setAttribute('role', 'status')
+    message.innerHTML = 'YOU<br>NAUGHTY<br>NAUGHTY'
+    hero.insertBefore(message, photo)
+    placeMessage()
+    gsap.to(photo, { y: innerHeight * 1.3, rotation: '+=30', duration: time(1), ease: 'power2.in', overwrite: true,
+      onComplete: () => { photo.style.visibility = 'hidden' } })
+  }
+
+  tapes.forEach(tape => {
+    tape.tabIndex = 0
+    tape.setAttribute('role', 'button')
+    tape.setAttribute('aria-label', 'Remove the tape')
+    tape.addEventListener('click', () => remove(tape))
+    tape.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); remove(tape) } })
+  })
+
+  document.querySelector('#replay').addEventListener('click', () => {
+    off = []
+    message?.remove()
+    message = null
+    tapes.forEach(t => { t.style.visibility = '' })
+    gsap.killTweensOf(photo)
+    gsap.set(photo, { clearProps: 'transform,transformOrigin' })
+    if (calm) photo.style.visibility = ''
+  })
+  addEventListener('resize', placeMessage)
 }
 </script>
 </body>
