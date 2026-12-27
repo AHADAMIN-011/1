@@ -254,6 +254,13 @@ body{position:relative}
 .tape-fall{position:fixed;z-index:35;background:#d9c39acc;pointer-events:none}
 .naughty{position:absolute;translate:-50% -50%;width:max-content;text-align:center;rotate:-18deg;font:400 clamp(34px,4vw,58px)/1 'Bebas Neue',sans-serif;color:var(--red)}
 .hero{overflow:clip}
+/* phones held upright: the first screen includes "See projects", with breathing room on taller screens */
+@media(max-width:760px) and (orientation:portrait){
+.hero{--air:clamp(0px,(100svh - 560px) * .08,10px);padding-top:calc(88px + var(--air) * 1.4);padding-bottom:40px;gap:calc(14px + var(--air) * .7)}
+.print{width:min(310px,86%,max(170px,calc((100svh - 476px) / 1.1)));padding:15px 15px 44px}
+.who .label{margin:0}
+.who h1{font-size:min(98px,12svh);margin:calc(8px + var(--air) * .3) 0 calc(14px + var(--air) * .8)}
+}
 </style>
 </head>
 <body>
@@ -957,6 +964,32 @@ if (!calm) {
     if (calm) photo.style.visibility = ''
   })
   addEventListener('resize', placeMessage)
+}
+
+// Phones held upright: the first screen ends after "See projects"; the numbers start below it.
+{
+  const phoneScreen = matchMedia('(max-width: 760px) and (orientation: portrait)')
+  const find = q => document.querySelector(q)
+  const photo = find('.print'), who = find('.who'), button = find('.who .pill'), stats = find('.stats')
+  const probe = document.body.appendChild(document.createElement('div'))
+  probe.style.cssText = 'position:fixed;top:0;left:0;width:0;height:100vh;height:100svh;visibility:hidden;pointer-events:none'
+  const bottomOf = el => { let y = el.offsetHeight; for (; el; el = el.offsetParent) y += el.offsetTop; return y } // ignores animations
+  function fit() {
+    photo.style.marginTop = photo.style.marginBottom = stats.style.marginTop = ''
+    if (!phoneScreen.matches) return
+    const screen = probe.offsetHeight
+    // Share any spare height around the photo, so a tall phone does not get one big hole.
+    const spare = Math.max(0, screen - 28 - bottomOf(button))
+    photo.style.marginTop = `${spare * .3}px`
+    photo.style.marginBottom = `${spare * .4}px`
+    const push = screen + 12 - (bottomOf(stats) - stats.offsetHeight)
+    if (push > 0) stats.style.marginTop = `${push}px`
+  }
+  const watch = new ResizeObserver(fit)
+  ;[photo, who, probe].forEach(el => watch.observe(el))
+  phoneScreen.addEventListener('change', fit)
+  document.fonts.ready.then(fit)
+  addEventListener('load', fit)
 }
 </script>
 </body>
