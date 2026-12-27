@@ -261,6 +261,11 @@ body{position:relative}
 .who .label{margin:0}
 .who h1{font-size:min(98px,12svh);margin:calc(8px + var(--air) * .3) 0 calc(14px + var(--air) * .8)}
 }
+/* warning note beside the tape */
+.warn{position:absolute;width:min(105px,var(--room,105px));pointer-events:none;text-align:center;color:var(--ink)}
+.warn svg{display:block;width:min(48px,100%);height:auto;stroke:var(--red);stroke-width:2.4}
+.warn p{font:400 clamp(14px,1.6vw,23px)/1 'Bebas Neue',sans-serif;letter-spacing:.04em;rotate:-8deg;margin-top:4px}
+.warn.gone{display:none}
 </style>
 </head>
 <body>
@@ -985,11 +990,39 @@ if (!calm) {
     const push = screen + 12 - (bottomOf(stats) - stats.offsetHeight)
     if (push > 0) stats.style.marginTop = `${push}px`
   }
-  const watch = new ResizeObserver(fit)
+  const watch = new ResizeObserver(() => requestAnimationFrame(fit))
   ;[photo, who, probe].forEach(el => watch.observe(el))
   phoneScreen.addEventListener('change', fit)
   document.fonts.ready.then(fit)
   addEventListener('load', fit)
+}
+
+// "Don't touch tapes": a hand-drawn warning beside the right tape, painted on after the photo.
+{
+  const hero = document.querySelector('.hero')
+  const photo = hero.querySelector('.print')
+  const tapes = photo.querySelectorAll('.tape')
+  const note = document.createElement('div')
+  note.className = 'warn'
+  note.innerHTML = '<svg viewBox="0 0 60 80" aria-hidden="true"><path d="M32 78C58 66 58 36 37 35C20 34 20 57 37 54C55 49 42 18 8 7M8 7l15-2M8 7l7 13"/></svg><p>Don’t<br>touch<br>tapes</p>'
+  hero.append(note)
+  add('.hero', note, jobs.find(j => j.el?.matches('.art img + img')))
+  function position() {
+    const left = photo.offsetLeft + photo.offsetWidth + 3
+    note.style.left = `${left}px`
+    note.style.top = `${photo.offsetTop + Math.max(36, photo.offsetWidth * .14)}px`
+    note.style.setProperty('--room', `${hero.clientWidth - left - 3}px`)
+  }
+  const watch = new ResizeObserver(() => requestAnimationFrame(position))
+  ;[hero, photo].forEach(el => watch.observe(el))
+  addEventListener('resize', position)
+  addEventListener('load', position)
+  document.fonts.ready.then(position)
+  position()
+  // Once a tape is touched the warning goes away; Replay brings it back.
+  const dismiss = () => setTimeout(() => { if ([...tapes].some(t => t.style.visibility === 'hidden')) note.classList.add('gone') })
+  tapes.forEach(t => { t.addEventListener('click', dismiss); t.addEventListener('keydown', dismiss) })
+  document.querySelector('#replay').addEventListener('click', () => note.classList.remove('gone'))
 }
 </script>
 </body>
